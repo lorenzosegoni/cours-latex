@@ -1,0 +1,11 @@
+{
+  "nom": "Statistique pour la génétique et la génomique",
+  "semestre": "M1S2",
+  "resume": "PARTIE 1 : La génétique statistique relie le patrimoine génétique (génotypes, SNPs) aux traits observables (phénotypes) à travers deux volets : la génétique des populations et les bases de l'épidémiologie génétique. En génétique des populations, l'équilibre de Hardy-Weinberg maintient la stabilité des fréquences alléliques en population idéale, mais peut être perturbé par la consanguinité ou la stratification (effet Wahlund), tandis que le déséquilibre de liaison traduit la transmission groupée de marqueurs proches sur un même chromosome. En épidémiologie génétique, cette première partie introduit l'identification des gènes impliqués dans les maladies monogéniques ou multifactorielles en progressant de l'agrégation familiale (études de jumeaux et d'adoption) vers la modélisation de la pénétrance, l'analyse de ségrégation, l'analyse de liaison dans les familles et les études d'association cas-témoins. Enfin, l'ensemble de ces analyses s'appuie sur des outils statistiques fondamentaux tels que le test du chi-deux, le maximum de vraisemblance, l'algorithme EM et l'inférence bayésienne pour traiter les données manquantes et les arbres généalogiques.",
+  "fichiers": [
+    {"nom": "Partie 1", "fichier": "Partie1.pdf"},
+    {"nom": "TD1", "fichier": "TD1.pdf"},
+    {"nom": "TD2", "fichier": "TD2.pdf"},
+    {"nom": "TD3", "fichier": "TD3.pdf"}
+  ]
+}
