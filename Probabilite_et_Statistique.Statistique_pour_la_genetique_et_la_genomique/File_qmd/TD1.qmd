@@ -1,0 +1,289 @@
+---
+title: "TD1 : Exploration données, MAF, modèle de Hardy-Weinberg"
+subtitle: "Génétique Statistique"
+format:
+  pdf:
+    toc: true
+    toc-depth: 3
+    number-sections: false
+    colorlinks: true
+execute:
+  warning: false
+  message: false
+---
+
+## Contexte de l'étude
+
+L'étude *Functional SNPs Associated with Muscle Size and Strength* (FAMuSS) a été menée pour identifier les déterminants génétiques de la taille et force des muscles squelettiques avant et après l'entraînement physique. Un total de $n = 1397$ étudiants universitaires ont participé à l'étude, et les données pour $225$ SNPs sur plusieurs gènes ont été recueillies. Les étudiants ont entraîné leur bras non dominant pendant 12 semaines. 
+
+L'objectif primaire de l'étude était d'identifier les gènes associés à la performance musculaire et en particulier de comprendre les associations entre les SNP considérés et la variation volumétrique dans muscles, os et graisse sous-cutanée, la force musculaire, la réponse à l'entraînement ainsi que d'autres traits. Les résultats de l'étude sont reportés dans [2] ; le manuel [1] propose d'analyser ces données à des fins pédagogiques.
+
+---
+
+## Exercice 1 : Chargement des données
+
+Nous allons travailler avec un sous-ensemble des données stocké dans le fichier `FMS_data.txt` dont le séparateur est une tabulation. 
+
+1. Charger les données en R en utilisant `read.table()` avec les paramètres appropriés et les stocker dans la variable `fms` (attention : il faut dire à R de « remplir » les espaces vides correspondants aux données manquantes « à droite »).
+
+### Solution Exercice 1
+
+```{r}
+#| label: exo1
+fms <- read.table("FMS_data.txt", header = TRUE, sep = "\t", fill = TRUE)
+```
+
+---
+
+## Exercice 2 : Explorations préliminaires
+
+1. Vérifier que le nombre d'observations est bien $n = 1397$.
+2. Trouver le nombre de colonnes et afficher leurs noms. Vérifier que les variables `Age`, `Gender`, `Race` sont disponibles.
+3. Trouver l'âge, le genre et l'origine ethnique de l'individu `FA-1810`.
+4. Décrire la distribution de la variable `Age` : trouver moyenne, variance, médiane et autres quartiles. Tracer le boxplot correspondant (attention aux valeurs manquantes).
+5. Combien d'étudiants hommes et femmes y a-t-il dans l'étude ? Utiliser les fonctions `summary()` et `table()`.
+
+### Solution Exercice 2
+
+```{r}
+#| label: exo2
+# 1 & 2. Dimensions et aperçu des noms des colonnes
+dim(fms)
+head(names(fms), 15) # aperçu des 15 premières colonnes sur 347
+c("Age", "Gender", "Race") %in% names(fms)
+
+# 3. Informations sur l'individu FA-1810
+which(fms$id == "FA-1810")
+fms$Age[fms$id == "FA-1810"]
+fms$Gender[fms$id == "FA-1810"]
+fms$Race[fms$id == "FA-1810"]
+
+# 4. Distribution de la variable Age
+mean(fms$Age)
+mean(fms$Age, na.rm = TRUE)
+var(fms$Age, na.rm = TRUE)
+median(fms$Age, na.rm = TRUE)
+summary(fms$Age)
+boxplot(fms$Age, main = "Distribution de l'âge", ylab = "Âge (années)")
+
+# 5. Répartition Hommes / Femmes
+summary(as.factor(fms$Gender))
+table(fms$Gender, useNA = "ifany")
+```
+
+---
+
+## Exercice 3 : Gènes et SNPs
+
+1. Dans la base de données considérée, les identifiants des SNPs sur le gène `actn3` ont tous la forme `actn3_x` où `x` est l'indicatif du SNP. Trouver le nombre de SNPs sur `actn3` et leurs noms à l'aide de la fonction `substr()`.
+2. Explorer les informations sur `actn3` contenues dans la base de données en ligne NCBI Gene : [http://www.ncbi.nlm.nih.gov/gene](http://www.ncbi.nlm.nih.gov/gene).
+3. Explorer les informations sur le SNP `rs1815739` contenues dans la base de données en ligne NCBI dbSNP : [http://www.ncbi.nlm.nih.gov/snp](http://www.ncbi.nlm.nih.gov/snp).
+4. Vérifier que `FL-1603` est hétérozygote par rapport à `rs1815739`.
+5. Trouver le génotype des individus `IR-2110` à `IR-2120` (11 individus) par rapport au SNP `rs1815739`.
+
+### Solution Exercice 3
+
+```{r}
+#| label: exo3
+attach(fms)
+
+# 1. SNPs sur le gène actn3
+actn3 <- names(fms)[substr(names(fms), 1, 6) == "actn3_"]
+actn3
+length(actn3)
+
+# 4. Génotype de FL-1603 pour rs1815739 (TC = hétérozygote)
+actn3_rs1815739[id == "FL-1603"]
+
+# 5. Génotypes des individus IR-2110 à IR-2120
+ids <- paste("IR-21", 10:20, sep = "")
+actn3_rs1815739[id %in% ids]
+```
+
+**Note (Questions 2 & 3 — NCBI) :**
+
+- **Gène `ACTN3`** (chromosome 11q13.2) : code pour l'$\alpha$-actinine-3, une protéine structurelle exprimée spécifiquement dans les fibres musculaires squelettiques rapides (type II).
+- **SNP `rs1815739` (`R577X`)** : substitution `C > T` créant un codon stop prématuré (`Arg577Ter`). Les individus homozygotes `TT` (ou `XX`) n'expriment pas la protéine, ce qui influence la performance en sprint/force par rapport à l'endurance.
+
+---
+
+## Exercice 4 : Calcul de la MAF
+
+On travaille avec le SNP `actn3_rs540874`.
+
+1. Combien de génotypes observe-t-on pour ce SNP ? Et quelle est la fréquence des données manquantes ?
+2. Par simplicité on fait l'hypothèse que les fréquences génotypiques ne changent pas si on considère uniquement les génotypes observés (c'est une hypothèse assez forte : par exemple si un génotype est plus difficile à observer par voie expérimentale que les autres, sous cette hypothèse on sous-estime sa fréquence réelle). Calculer les fréquences génotypiques.
+3. Calculer la fréquence des allèles.
+4. Quel est l'allèle rare pour ce SNP ? Et quelle est la *Minor Allele Frequency* (MAF) du SNP ?
+
+### Solution Exercice 4
+
+```{r}
+#| label: exo4
+# 1. Comptage des génotypes et données manquantes
+(GenoCount <- table(actn3_rs540874))
+nb_NA <- sum(is.na(actn3_rs540874))
+nb_NA / length(id)
+
+NumbObs <- length(id) - nb_NA
+# Alternative : NumbObs <- sum(!is.na(actn3_rs540874))
+
+# 2. Fréquences génotypiques
+GenoFreq <- GenoCount[1:3] / NumbObs
+GenoFreq
+
+# 3 & 4. Fréquences alléliques et MAF
+FreqA <- GenoFreq[1] + GenoFreq[2] / 2
+names(FreqA) <- "A"
+FreqA
+
+FreqG <- GenoFreq[3] + GenoFreq[2] / 2
+names(FreqG) <- "G"
+FreqG
+```
+
+**Conclusion (Question 4) :** On observe 3 génotypes (`AA`, `GA`, `GG`) et environ $13\%$ de données manquantes. L'allèle rare est **`A`** et la *Minor Allele Frequency* vaut **$\text{MAF} = 0.4305$** ($\approx 43.1\%$).
+
+---
+
+## Exercice 5 : MAF avec package dédié
+
+`genetics` est un package avec de nombreuses fonctions pour faire de la génétique statistique.
+
+1. Installer le package à l'aide de `install.packages('genetics')` et le charger dans la session courante à l'aide de `library(genetics)`.
+2. Créer un objet de type `genotype` à partir de `actn3_rs540874`. Consulter l'aide `?genotype` si nécessaire.
+3. À l'aide de `summary()` re-trouver les fréquences alléliques de `actn3_rs540874`. Comparer avec les résultats précédemment obtenus.
+
+### Solution Exercice 5
+
+```{r}
+#| label: exo5
+# 1. Chargement du package (décommenter la ligne suivante si non installé)
+# install.packages("genetics")
+library(genetics)
+
+# 2 & 3. Création de l'objet genotype et résumé
+Geno <- genotype(actn3_rs540874, sep = "")
+summary(Geno)
+```
+
+On retrouve exactement les mêmes fréquences alléliques ($G : 0.57$, $A : 0.43$) et génotypiques ($G/G : 0.32$, $G/A : 0.49$, $A/A : 0.19$) qu'à l'exercice 4.
+
+---
+
+## Exercice 6 : Strates et fréquences alléliques
+
+On continue à travailler avec le SNP `actn3_rs540874`.
+
+1. Calculer la MAF du SNP pour les femmes et les hommes dans l'étude.
+2. Quels sont les groupes ethniques des étudiants recrutés pour l'étude ? Trouver la taille de chaque sous-échantillon correspondant. Vérifier qu'il n'y a pas de génotype pour le seul Indien d'Amérique dans l'étude.
+3. Calculer la MAF pour les sous-échantillons `Hispanic` et `Asian`. Comparer avec le résultat obtenu pour la population entière.
+4. Quelle est la démarche statistique correcte pour tirer des conclusions sur les sous-populations à partir des sous-échantillons observés dans l'étude ? Par exemple, vérifier si la fréquence de l'allèle `G` dans les sous-populations `Hispanic` et `Asian` est différente.
+
+### Solution Exercice 6
+
+```{r}
+#| label: exo6
+# 1. MAF selon le sexe
+summary(Geno[Gender == "Male"])
+summary(Geno[Gender == "Female"])
+
+# 2. Groupes ethniques et vérification pour Am Indian
+class(Race)
+table(Race)
+actn3_rs540874[which(Race == "Am Indian")]
+head(actn3_rs540874[Race == "Am Indian"], 10) # Toujours préférer which() en présence de NA
+
+# 3. MAF pour Hispanic et Asian
+summary(Geno[Race == "Hispanic"])
+summary(Geno[Race == "Asian"])
+
+# 4. Comparaison statistique de la fréquence de l'allèle G (Hispanic vs Asian)
+# Test de Student / comparaison des proportions avec G codé 1 et A codé 0
+Count_G_His <- c(rep(1, 45), rep(0, 53))
+Count_G_As <- c(rep(1, 107), rep(0, 81))
+t.test(Count_G_His, Count_G_As)
+
+# Calcul explicite équivalent de la statistique de test et de la p-valeur :
+F_H <- 0.46
+n_H <- 2 * 49
+F_As <- 0.57
+n_As <- 2 * 94
+
+se <- sqrt(F_H * (1 - F_H) / n_H + F_As * (1 - F_As) / n_As)
+Stat <- (F_H - F_As) / se
+pvalue <- 2 * (pnorm(Stat, lower.tail = TRUE))
+pvalue
+```
+
+**Interprétation :**
+
+- Chez les **Asians**, la fréquence de l'allèle rare `A` ($\text{MAF} = 0.43$) est identique à celle de la population globale ($0.43$).
+- Chez les **Hispanics**, l'allèle minoritaire s'inverse : c'est l'allèle `G` qui est le plus rare ($\text{MAF} = 0.46$, contre $0.54$ pour `A`).
+- Le test de comparaison des proportions entre `Hispanic` et `Asian` donne $p \approx 0.076 > 0.05$ : on ne rejette pas l'hypothèse d'égalité des fréquences de l'allèle `G` entre ces deux sous-populations au seuil de $5\%$.
+
+---
+
+## Exercice 7 : Proportions de Hardy-Weinberg
+
+On continue à travailler avec le SNP `actn3_rs540874`.
+
+1. Trouver les fréquences génotypiques sous le modèle de HW.
+2. Pour tout génotype, trouver le nombre attendu d'observations avec ce génotype sous le modèle de HW.
+3. Tester le modèle de Hardy-Weinberg avec un test du $\chi^2$.
+4. Tester le modèle de Hardy-Weinberg avec un test du $\chi^2$ à l'aide de la fonction `HWE.chisq()` du package `genetics`.
+5. Tester le modèle de Hardy-Weinberg dans chaque groupe ethnique. Comparer avec le résultat obtenu pour la population entière et commenter au vu du cours.
+
+### Solution Exercice 7
+
+```{r}
+#| label: exo7
+# 1. Fréquences génotypiques attendues sous HW
+FreqAA <- FreqA^2
+names(FreqAA) <- "AA"
+FreqAA
+
+FreqGG <- FreqG^2
+names(FreqGG) <- "GG"
+FreqGG
+
+FreqAG <- 2 * FreqA * FreqG
+names(FreqAG) <- "AG"
+FreqAG
+
+as.vector(FreqAA + FreqAG + FreqGG) # Vérification que la somme vaut 1
+
+# 2. Effectifs attendus sous HW (Attention à l'ordre des génotypes !)
+ExpCount <- c(FreqAA, FreqAG, FreqGG) * NumbObs
+ExpCount
+
+# 3. Test du Chi-2 manuel
+ChiSqStat <- sum((GenoCount[1:3] - ExpCount)^2 / ExpCount)
+ChiSqStat
+pchisq(ChiSqStat, df = 1, lower.tail = FALSE) # On ne rejette pas H0
+
+# 4. Test du Chi-2 avec le package genetics
+HWE.chisq(Geno)
+
+# 5. Test de HW par groupe ethnique (en excluant Am Indian qui n'a qu'un individu NA)
+levels(as.factor(Race))
+EthOrigin <- levels(as.factor(Race))[-2]
+EthOrigin
+
+for (i in 1:length(EthOrigin)) {
+  print(EthOrigin[i])
+  print(HWE.chisq(Geno[Race == EthOrigin[i]]))
+}
+```
+
+**Interprétation (Question 5) :**
+
+- L'hypothèse d'équilibre de Hardy-Weinberg est acceptée dans chacun des 5 groupes ethniques ($p > 0.16$) ainsi que dans la population globale ($p \approx 0.94$).
+- **Lien avec le cours (effet Wahlund) :** En théorie, mélanger des sous-populations ayant des fréquences alléliques différentes induit un déficit d'hétérozygotes et peut faire rejeter HW sur la population totale. Ici, comme les fréquences de l'allèle `G` sont proches entre les groupes et que le groupe `Caucasian` est largement majoritaire ($791/1034$), l'effet de stratification est trop faible pour perturber l'équilibre global.
+
+---
+
+## Références
+
+- **[1]** A. S. Foulkes. *Applied statistical genetics with R*. Springer, 2009.
+- **[2]** P. D. Thompson, N. Moyna, R. Seip, T. Price, P. Clarkson, T. Angelopoulos, P. Gordon, L. Pescatello, P. Visich, R. Zoeller, et al. *Functional polymorphisms associated with human muscle size and strength*. Medicine and Science in Sports and Exercise, 36(7):1132–1139, 2004.

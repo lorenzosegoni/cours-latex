@@ -1,0 +1,169 @@
+---
+title: "TD2 : Coefficient de consanguinité, déséquilibre de liaison"
+subtitle: "Génétique Statistique"
+format:
+  pdf:
+    toc: true
+    toc-depth: 3
+    number-sections: false
+    colorlinks: true
+execute:
+  warning: false
+  message: false
+editor: 
+  markdown: 
+    wrap: sentence
+---
+
+## Exercice 1 (Coefficient d'apparentement)
+
+**Énoncé :**
+
+Pour chacun des pedigrees illustrés dans les Figures 1.a - 1.f, calculer le coefficient d'apparentement entre les deux individus marqués en noir.
+
+![](ArbreTD2.png)
+
+**Solution :**
+
+*(Note : Le coefficient d'apparentement* $\phi_{XY}$ entre deux individus $X$ et $Y$ correspond à la probabilité que deux allèles tirés au hasard, un chez $X$ et un chez $Y$, soient identiques par descendance. Il est égal au coefficient de consanguinité d'un enfant hypothétique issu de $X$ et $Y$, soit $\phi_{XY} = \sum \left(\frac{1}{2}\right)^{n+1} (1 + F_A)$, où $n$ est le nombre de maillons reliant $X$ et $Y$ via un ancêtre commun $A$ non consanguin, $F_A = 0$).
+
+- **(a) Demi-sœurs :** Un seul ancêtre commun, chaîne de $n = 2$ maillons ($X - A - Y$).
+  $$\phi = \left(\frac{1}{2}\right)^{2+1} = \left(\frac{1}{2}\right)^3 = \frac{1}{8} = 0.125$$
+
+- **(b) Frères :** Deux ancêtres communs (père et mère), chacun avec une chaîne de $n = 2$ maillons.
+  $$\phi = \left(\frac{1}{2}\right)^3 + \left(\frac{1}{2}\right)^3 = \frac{1}{8} + \frac{1}{8} = \frac{1}{4} = 0.25$$
+
+- **(c) Jumeaux homozygotes (monozygotes) :** Génétiquement identiques (même œuf).
+  La probabilité de tirer deux allèles identiques par descendance est de $\frac{1}{2}$ (si on tire le même chromosome) + $\frac{1}{2} F$ (si on tire les deux chromosomes homologues).
+  Pour des parents non consanguins ($F=0$) : $$\phi = \frac{1}{2} = 0.5$$
+
+- **(d) Parent-descendant :** Chaîne directe de $n = 1$ maillon ($X - Y$).
+  $$\phi = \left(\frac{1}{2}\right)^{1+1} = \left(\frac{1}{2}\right)^2 = \frac{1}{4} = 0.25$$
+
+- **(e) Cousins germains :** Deux ancêtres communs (grands-parents), chacun avec une chaîne de $n = 4$ maillons.
+  $$\phi = \left(\frac{1}{2}\right)^{4+1} + \left(\frac{1}{2}\right)^{4+1} = \frac{1}{32} + \frac{1}{32} = \frac{1}{16} = 0.0625$$
+
+- **(f) Tante et neveu :** Deux ancêtres communs (les parents de la tante / grands-parents du neveu), chacun avec une chaîne de $n = 3$ maillons.
+  $$\phi = \left(\frac{1}{2}\right)^{3+1} + \left(\frac{1}{2}\right)^{3+1} = \frac{1}{16} + \frac{1}{16} = \frac{1}{8} = 0.125$$
+
+------------------------------------------------------------------------
+
+## Exercice 2 (Déséquilibre de liaison)
+
+**Énoncé :**
+
+On considère les données issues de l'étude FAMuSS.
+
+1.  Charger les données depuis `http://w3.mi.parisdescartes.fr/~vperduca/data/FMS_data.txt` et le package `genetics`.
+2.  Vérifier si les SNPs `actn3_r577x` et `actn3_rs540874` se trouvant sur le même gène `actn3` sont en LD :
+    (a) Créer deux objets de classe `genotype` à partir de `actn3_r577x` et `actn3_rs540874` à l'aide de la fonction `genotype()`.
+    (b) Calculer la mesure de déséquilibre de liaison $D'$ à l'aide de la fonction `LD()`.
+3.  Calculer $D'$ pour deux SNPs qui ne se trouvent pas sur le même gène. S'attend-on à ce que $D'$ soit plus proche de $1$ ou de $0$ ? *Indication : les SNPs d'un même gène ont le même préfixe.*
+4.  En utilisant `LD()`, calculer $D'$ pour toute paire de SNP dans `actn3`.
+5.  Représenter graphiquement l'ensemble des $D'$ calculés précédemment avec une carte de chaleur à l'aide de la fonction `LDheatmap()` du package `LDheatmap` (ancien package qui n'est actuellement plus disponible dans le CRAN) ou de la fonction `corrplot` du package `corrplot`.
+6.  Calculer $D'$ pour toute paire de SNP dans le gène `akt1`. *Attention : le nombre de SNPs dans ce gène étant élevé, il convient d'écrire un code qui permet de stocker automatiquement les génotypes dans un `data.frame`, sans devoir traiter à la main chaque SNP.*
+
+**Solution :**
+
+```{r}
+# 1. Chargement des données et du package
+fms <- read.table("FMS_data.txt", header = TRUE, sep = "\t", fill = TRUE)
+attach(fms)
+library(genetics)
+
+# 2. SNPs sur le même gène (actn3)
+SNP1 <- genotype(actn3_r577x, sep = '') # ne pas oublier sep=''
+SNP2 <- genotype(actn3_rs540874, sep = '')
+LD(SNP1, SNP2)
+
+# 3. Deux SNPs sur deux gènes différents
+head(names(fms), 15) # aperçu des noms de colonnes
+SNPb <- genotype(esr1_rs1801132, sep = '')
+LD(SNP2, SNPb)
+
+# 4. Ensemble des SNPs sur actn3
+names(fms)[substr(names(fms), start = 1, stop = 5) == 'actn3']
+SNP3 <- genotype(actn3_rs1815739, sep = '')
+SNP4 <- genotype(actn3_1671064, sep = '')
+SNPs <- data.frame(SNP1, SNP2, SNP3, SNP4)
+LD(SNPs)$"D'"
+
+# 5. Carte de chaleur (Heatmap)
+library(corrplot)
+
+# Matrice D' pour actn3
+mat_actn3 <- LD(SNPs)$"D'"
+corrplot(mat_actn3, type = "upper", diag = FALSE, is.corr = FALSE,
+         tl.col = "black", title = "LD (D') - gène actn3", mar = c(0, 0, 2, 0))
+
+# 6. Matrice D' pour akt1 (en ne gardant que les colonnes akt1)
+snps_akt1 <- fms |>
+  dplyr::select(dplyr::starts_with("akt1")) |>
+  dplyr::mutate(dplyr::across(dplyr::everything(), ~ genetics::genotype(.x, sep = "")))
+
+mat_akt1 <- LD(snps_akt1)$"D'"
+corrplot(mat_akt1, type = "upper", diag = FALSE, is.corr = FALSE,
+         tl.cex = 0.55, title = "LD (D') - gène akt1", mar = c(0, 0, 2, 0))
+```
+
+**Interprétation :**
+
+- Sur un même gène (`actn3`), les marqueurs sont physiquement très proches : la recombinaison est rare et $D'$ est proche de $1$ ($D' \approx 0.89$ à $0.97$).
+- Sur deux gènes différents (`actn3` et `esr1`), la recombinaison est libre (ségrégation indépendante) : $D'$ est très proche de $0$ ($D' \approx 0.07$).
+
+------------------------------------------------------------------------
+
+## Exercice 3 (Déséquilibre de liaison et stratification)
+
+**Énoncé :**
+
+On s'intéresse à deux SNPs bialléliques $SNP_1 \in \{a, A\}$ et $SNP_2 \in \{b, B\}$ dans deux populations $P_1, P_2$ en équilibre de Hardy-Weinberg.
+
+1.  On suppose que la fréquence des allèles $A, B$ dans la première population est $p_A = p_B = 0.8$ et que les deux SNPs ne sont pas en déséquilibre de liaison.
+    (a) À l'aide de la fonction `sample()` simuler un échantillon de $200$ allèles de $SNP_1$ pour $100$ individus de la population $P_1$.
+    (b) Simuler un échantillon de $200$ allèles de $SNP_2$ pour $100$ individus de la population $P_1$.
+    (c) On suppose que les deux vecteurs d'allèles précédemment calculés nous informent sur les haplotypes des $100$ individus. Par exemple, si les deux premières entrées du premier vecteur sont `A,A` et les deux premières entrées du deuxième vecteur sont `b,B` on dit que le premier individu a la paire d'haplotypes $Ab/AB$. Les deux SNPs sont-ils en déséquilibre de liaison ?
+    (d) Calculer la table de contingence allélique des deux SNPs dans $P_1$ :
+
+| $P_1$       |  $SNP_2 = b$  |  $SNP_2 = B$  |    Total     |
+|:------------|:-------------:|:-------------:|:------------:|
+| $SNP_1 = a$ |   $n_{ab}$    |   $n_{aB}$    | $n_{a\cdot}$ |
+| $SNP_1 = A$ |   $n_{Ab}$    |   $n_{AB}$    | $n_{A\cdot}$ |
+| **Total**   | $n_{\cdot b}$ | $n_{\cdot B}$ | $n_1 = 200$  |
+
+et tester que les deux SNPs ne sont pas en déséquilibre de liaison dans $P_1$.
+
+2.  On suppose que la fréquence des allèles $A, B$ dans la deuxième population est $p_A = p_B = 0.2$ et que les deux SNPs ne sont pas en déséquilibre de liaison. Répondre aux points précédents en considérant $P_2$ au lieu de $P_1$.
+3.  On considère maintenant la population totale $P$ issue de l'union de $P_1$ et $P_2$ (population stratifiée). Tester si les deux SNPs sont en déséquilibre de liaison dans $P$. Commenter le résultat.
+
+**Solution :**
+
+```{r}
+set.seed(123)
+
+# 1. Population P1
+G1_A <- sample(x = c('a', 'A'), size = 200, prob = c(0.2, 0.8), replace = TRUE)
+G1_B <- sample(x = c('b', 'B'), size = 200, prob = c(0.2, 0.8), replace = TRUE)
+t1 <- table(G1_A, G1_B)
+addmargins(t1)
+chisq.test(t1)
+
+# 2. Population P2
+G2_A <- sample(x = c('a', 'A'), size = 200, prob = c(0.8, 0.2), replace = TRUE)
+G2_B <- sample(x = c('b', 'B'), size = 200, prob = c(0.8, 0.2), replace = TRUE)
+t2 <- table(G2_A, G2_B)
+addmargins(t2)
+chisq.test(t2)
+
+# 3. Population totale stratifiée P
+G_A <- c(G1_A, G2_A)
+G_B <- c(G1_B, G2_B)
+tt <- table(G_A, G_B)
+addmargins(tt)
+chisq.test(tt)
+```
+
+**Interprétation :**
+
+- **Dans** $P_1$ et $P_2$ séparément : Les vecteurs d'allèles de $SNP_1$ et $SNP_2$ ayant été tirés indépendamment, les deux SNPs ne sont pas en déséquilibre de liaison ($p\text{-value} > 0.05$, on ne rejette pas l'hypothèse d'indépendance).
+- **Dans la population totale** $P = P_1 \cup P_2$ : Le test du $\chi^2$ devient très significatif ($p\text{-value} \ll 0.05$). Ce phénomène est un **faux déséquilibre de liaison dû à la stratification de population** (effet Wahlund / paradoxe de Simpson) : comme $P_1$ possède surtout les allèles $(A, B)$ et $P_2$ surtout les allèles $(a, b)$, leur mélange crée artificiellement une corrélation statistique entre les deux locus alors qu'ils sont physiquement et statistiquement indépendants au sein de chaque sous-population.

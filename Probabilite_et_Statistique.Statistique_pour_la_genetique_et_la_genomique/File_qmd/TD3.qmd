@@ -1,0 +1,249 @@
+---
+title: "TD3 : Calcul de vraisemblance dans les pedigrees"
+subtitle: "Génétique Statistique"
+format:
+  pdf:
+    toc: true
+    toc-depth: 3
+    number-sections: false
+    colorlinks: true
+execute:
+  warning: false
+  message: false
+---
+
+## Exercice 1
+
+**Énoncé :**
+
+On s'intéresse au rhésus sanguin d'un individu $i$. On note $G_i \in \{--, -+, ++\}$ son génotype, et $P_i \in \{-, +\}$ son phénotype. On rappelle que l'allèle $-$ est récessif par rapport à l'allèle $+$ (avec pénétrance complète et sans cas sporadiques) : les génotypes $-+$ et $++$ expriment le même phénotype $+$ et $--$ exprime le phénotype $-$. On note $f$ la fréquence de l'allèle rhésus négatif.
+
+1. Sous l'hypothèse d'Hardy-Weinberg, donner les probabilités génotypiques $P(G_i = --)$, $P(G_i = -+)$ et $P(G_i = ++)$.
+2. On suppose observer $16$ phénotypes rhésus négatif et $84$ rhésus positif. On veut estimer $f$ au vu de ces observations. Donner la vraisemblance $L(f) = P(\text{obs}; f)$ au vu de cette observation en supposant que les individus observés ne sont pas apparentés.
+3. Quelle valeur de $f$ maximise cette vraisemblance ? *Indication : on pourra pour cela dériver l'expression de la log-vraisemblance.*
+4. Pour tout $g \in \{--, -+, ++\}$, calculer en fonction de $f$ les quantités suivantes : $P(G_i = g \mid P_i; f)$ et $P(G_i = g, P_i; f)$.
+
+### Solution Exercice 1
+
+1. **Probabilités génotypiques sous Hardy-Weinberg :**
+   Avec $f = P(-)$ et $1-f = P(+)$ :
+   $$P(G_i = --) = f^2, \qquad P(G_i = -+) = 2f(1-f), \qquad P(G_i = ++) = (1-f)^2$$
+
+2. **Vraisemblance $L(f)$ :**
+   Les probabilités phénotypiques sont :
+   - $P(P_i = -) = P(G_i = --) = f^2$
+   - $P(P_i = +) = 1 - P(P_i = -) = 1 - f^2$
+
+   Les $100$ individus étant indépendants (non apparentés), pour $n_- = 16$ et $n_+ = 84$ :
+   $$L(f) = \left(f^2\right)^{16} \left(1 - f^2\right)^{84} = f^{32} (1 - f^2)^{84}$$
+
+3. **Estimateur du maximum de vraisemblance (EMV) :**
+   La log-vraisemblance s'écrit :
+   $$\ell(f) = \log L(f) = 32 \log(f) + 84 \log(1 - f^2)$$
+   On dérive par rapport à $f$ :
+   $$\ell'(f) = \frac{32}{f} - \frac{168 f}{1 - f^2}$$
+   On résout $\ell'(f) = 0$ :
+   $$32(1 - f^2) = 168 f^2 \iff 32 = 200 f^2 \iff f^2 = \frac{32}{200} = \frac{16}{100} = 0.16$$
+   Comme $f \in [0, 1]$, on obtient :
+   $$\hat{f} = \sqrt{0.16} = 0.4$$
+
+4. **Probabilités conditionnelles $P(G_i = g \mid P_i; f)$ et jointes $P(G_i = g, P_i; f)$ :**
+
+   Par définition de la pénétrance complète, la probabilité jointe vaut $P(G_i = g, P_i; f) = P(G_i = g; f)$ si $g$ est compatible avec $P_i$, et $0$ sinon :
+
+   - **Si $P_i = -$ :**
+     - $P(G_i = --, P_i = -; f) = f^2$ et $P(G_i = -- \mid P_i = -; f) = 1$
+     - $P(G_i = -+, P_i = -; f) = 0$ et $P(G_i = -+ \mid P_i = -; f) = 0$
+     - $P(G_i = ++, P_i = -; f) = 0$ et $P(G_i = ++ \mid P_i = -; f) = 0$
+
+   - **Si $P_i = +$ :** (avec $P(P_i = +; f) = 1 - f^2 = (1-f)(1+f)$)
+     - $P(G_i = --, P_i = +; f) = 0$ et $P(G_i = -- \mid P_i = +; f) = 0$
+     - $P(G_i = -+, P_i = +; f) = 2f(1-f)$ et
+       $$P(G_i = -+ \mid P_i = +; f) = \frac{2f(1-f)}{1-f^2} = \frac{2f}{1+f}$$
+     - $P(G_i = ++, P_i = +; f) = (1-f)^2$ et
+       $$P(G_i = ++ \mid P_i = +; f) = \frac{(1-f)^2}{1-f^2} = \frac{1-f}{1+f}$$
+
+---
+
+## Exercice 2 (Estimation via EM)
+
+**Énoncé :**
+
+On reprend l'exercice précédent et on cherche à obtenir un estimateur de $f$ via l'algorithme EM.
+
+1. Au vu de l'observation précédente ($16$ phénotypes rhésus négatif et $84$ rhésus positifs) déduire l'expression de :
+   $$Q(f' \mid f) = \sum_i \sum_{G_i} P(G_i \mid P_i; f) \log P(P_i, G_i; f')$$
+2. En déduire un algorithme itératif permettant d'estimer $f$.
+3. Comparer cette valeur à l'estimateur $\hat{f} = \sqrt{16/100} = 0.4$. Les deux estimateurs sont-ils identiques ? *Indication : initialiser l'algorithme en $0.4$.*
+
+### Solution Exercice 2
+
+1. **Expression de $Q(f' \mid f)$ :**
+   En regroupant les $n_- = 16$ individus de phénotype $-$ et les $n_+ = 84$ individus de phénotype $+$ :
+   $$\begin{aligned}
+   Q(f' \mid f) &= 16 \cdot 1 \cdot \log\!\left(f'^2\right) \\
+   &\quad + 84 \left[ \frac{2f}{1+f} \log\!\big(2f'(1-f')\big) + \frac{1-f}{1+f} \log\!\big((1-f')^2\big) \right]
+   \end{aligned}$$
+
+2. **Algorithme itératif (étape M) :**
+   On dérive $Q(f' \mid f)$ par rapport à $f'$ :
+   $$\frac{\partial Q}{\partial f'} = \frac{32}{f'} + 84 \cdot \frac{2f}{1+f} \left(\frac{1}{f'} - \frac{1}{1-f'}\right) - 84 \cdot \frac{1-f}{1+f} \cdot \frac{2}{1-f'}$$
+   En posant $\alpha(f) = \frac{2f}{1+f}$ et en regroupant les termes en $\frac{1}{f'}$ et $\frac{1}{1-f'}$ :
+   $$\frac{\partial Q}{\partial f'} = \frac{32 + 84\,\alpha(f)}{f'} - \frac{84\,\alpha(f) + 168\,(1 - \alpha(f))}{1 - f'} = 0$$
+   Le numérateur du second terme vaut $84\,\alpha(f) + 168 - 168\,\alpha(f) = 168 - 84\,\alpha(f)$. Comme le nombre total d'allèles observés est $2 \times 100 = 200$, on obtient la mise à jour EM :
+   $$f^{(t+1)} = \frac{32 + 84 \cdot \dfrac{2 f^{(t)}}{1 + f^{(t)}}}{200} = \frac{16 + 42 \cdot \dfrac{2 f^{(t)}}{1 + f^{(t)}}}{100}$$
+
+3. **Comparaison avec $\hat{f} = 0.4$ :**
+   Si l'on initialise à $f^{(0)} = 0.4$ :
+   $$f^{(1)} = \frac{32 + 84 \cdot \frac{2(0.4)}{1 + 0.4}}{200} = \frac{32 + 84 \cdot \frac{0.8}{1.4}}{200} = \frac{32 + 48}{200} = \frac{80}{200} = 0.4$$
+   $\hat{f} = 0.4$ est un **point fixe** de l'algorithme EM : les deux estimateurs sont identiques (l'algorithme EM converge vers l'estimateur du maximum de vraisemblance).
+
+```{r}
+#| label: exo2-em
+f_em <- 0.2 # initialisation quelconque != 0.4
+for (t in 1:15) {
+  f_em <- (32 + 84 * (2 * f_em / (1 + f_em))) / 200
+}
+f_em
+```
+
+---
+
+## Exercice 3
+
+**Énoncé :**
+
+En plus du rhésus, on considère désormais le groupe sanguin ABO. On rappelle que $AA$ et $AO$ expriment le phénotype $A$ ; $BO$ et $BB$ le phénotype $B$ ; $OO$ le phénotype $O$ ; et $AB$ le phénotype $AB$. Nous disposons alors d'un total de huit phénotypes possibles : $P_i \in \{O-, O+, A-, A+, B-, B+, AB-, AB+\}$. On admet que les génotypes correspondants respectent l'hypothèse de Hardy-Weinberg et on donne les fréquences alléliques suivantes : $f_- = 0.40$, $f_+ = 0.60$, $f_O = 0.65$, $f_A = 0.28$, $f_B = 0.07$.
+
+1. Donner la distribution de génotypes possibles pour un individu dont le phénotype est $A+$. Même question pour le phénotype $O+$.
+2. Si la mère est $P_2 = O-$ et le père est $P_1 = A+$, avec quelle probabilité leur enfant est-il $P_3 = O+$ ? Même question si le père est $P_1' = O+$.
+3. On admet que le père de l'enfant est l'individu $1$ ($P_1 = A+$) avec probabilité $p$ ou bien l'individu $1'$ ($P_1' = O+$) avec probabilité $1 - p$. Calculer le facteur de Bayes :
+   $$BF(p) = \frac{P(1' \text{ est le père de l'enfant} \mid \text{obs})}{P(1 \text{ est le père de l'enfant} \mid \text{obs})}$$
+4. Étudier les variations de $BF(p)$ en fonction de $p$.
+
+### Solution Exercice 3
+
+```{r}
+#| label: exo3
+fm <- 0.40
+fp <- 1 - fm
+fo <- 0.65
+fa <- 0.28
+fb <- 1 - fo - fa
+
+# 1. Distribution génotypique pour A+
+(aapp <- fa^2 * fp^2)
+(aapm <- 2 * fa^2 * fp * fm)
+(aopp <- 2 * fa * fo * fp^2)
+(aopm <- 4 * fa * fo * fp * fm)
+(ap <- aapp + aapm + aopp + aopm)
+
+(aapp_ap <- aapp / ap)
+(aapm_ap <- aapm / ap)
+(aopp_ap <- aopp / ap)
+(aopm_ap <- aopm / ap)
+
+# Distribution génotypique pour O+
+(oopm <- 2 * fo^2 * fp * fm)
+(oopp <- fo^2 * fp^2)
+(op <- oopp + oopm)
+
+(oopm_op <- oopm / op)
+(oopp_op <- oopp / op)
+
+# 2. Probabilité que l'enfant soit O+ (mère O- = OO--)
+(pere1 <- (1/2) * aopp_ap + (1/4) * aopm_ap)
+(pere2 <- oopp_op + (1/2) * oopm_op)
+
+# 3 & 4. Facteur de Bayes en fonction de p
+ratio_lik <- pere2 / pere1
+ratio_lik # vaut environ 2.43
+
+p <- seq(from = 0.01, to = 1, by = 0.01)
+BF <- ratio_lik * (1 - p) / p
+
+plot(p, BF, type = "l", lwd = 2, col = "steelblue",
+     xlab = "Probabilité a priori p (père = individu 1)",
+     ylab = "Facteur de Bayes BF(p)",
+     main = "Variation de BF(p) en fonction de p")
+abline(h = 1, lty = 2, col = "firebrick")
+p_seuil <- ratio_lik / (1 + ratio_lik)
+abline(v = p_seuil, lty = 2, col = "darkgreen")
+p_seuil
+```
+
+**Interprétation (Question 4) :** $BF(p) = \frac{P(P_3=O+ \mid P_1'=O+, P_2=O-)}{P(P_3=O+ \mid P_1=A+, P_2=O-)} \cdot \frac{1-p}{p} \approx 2.43 \cdot \frac{1-p}{p}$ est une fonction strictement décroissante de $p$ sur $]0, 1]$, tendant vers $+\infty$ en $0^+$ et s'annulant en $p = 1$. On a $BF(p) > 1$ (en faveur de $1'$) tant que $p < \frac{2.43}{1 + 2.43} \approx 0.708$.
+
+---
+
+## Exercice 4
+
+**Énoncé :**
+
+Comme dans l'exercice précédent, on se place sous l'hypothèse de Hardy-Weinberg, et on utilise les mêmes fréquences alléliques. On considère une famille composée d'une mère $P_1 = A-$ et deux enfants $P_2 = A+$ et $P_3 = O-$. On admet que les enfants sont du même père de phénotype inconnu $P$. On cherche à déterminer la loi de ce génotype.
+
+1. Quels sont les génotypes $G$ possibles pour le père ?
+2. Pour chacun de ces génotypes, calculer $P(G \mid P_1 = A-, P_2 = A+, P_3 = O-)$.
+3. Même question si le couple a deux enfants supplémentaires : $P_4 = A+$ et $P_5 = O-$.
+4. Même question avec un cinquième enfant : $P_6 = B-$.
+
+### Solution Exercice 4
+
+1. **Génotypes possibles pour le père :**
+   - La mère est $A-$ (génotype $AA--$ ou $AO--$).
+   - L'enfant $P_2 = A+$ possède au moins un allèle $+$, que la mère ($--$) ne peut pas fournir : le père possède donc au moins un allèle $+$ (rhésus $-+$ ou $++$).
+   - L'enfant $P_3 = O-$ est $OO--$ : le père doit donc transmettre un allèle $O$ (groupe ABO : $OO$, $AO$ ou $BO$) et un allèle $-$ (donc le père est nécessairement **$-+$** pour le rhésus !).
+   - Au final, les **3 génotypes possibles** pour le père sont :
+     $$\{OO-+,\; AO-+,\; BO-+\}$$
+
+2. **Loi a posteriori du génotype du père sachant $(P_1=A-, P_2=A+, P_3=O-)$ :**
+   On utilise la formule de Bayes en sommant sur les génotypes possibles de la mère ($AA--$ et $AO--$) :
+   $$P(G_p \mid P_1, P_2, P_3) \propto P(G_p) \sum_{G_m \in \{AA--, AO--\}} P(G_m \mid P_1 = A-) \prod_{k \in \text{enfants}} P(P_k \mid G_m, G_p)$$
+
+```{r}
+#| label: exo4
+# Probabilités conditionnelles de la mère P1 = A-
+p_AA_given_Am <- fa^2 / (fa^2 + 2 * fa * fo)
+p_AO_given_Am <- (2 * fa * fo) / (fa^2 + 2 * fa * fo)
+
+# Probabilités a priori des 3 génotypes possibles du père
+prior_p <- c(
+  "OO-+" = fo^2 * (2 * fp * fm),
+  "AO-+" = (2 * fa * fo) * (2 * fp * fm),
+  "BO-+" = (2 * fb * fo) * (2 * fp * fm)
+)
+
+# Probabilités de transmission pour un couple (mère, père)
+# Rhésus : mère (--) x père (-+) -> P(+) = 1/2, P(-) = 1/2 (indépendant de ABO)
+prob_enfants <- function(n_Ap, n_Om, n_Bm) {
+  # P(A+ | G_m, G_p) = 0.5 * P(A | G_m, G_p)
+  # P(O- | G_m, G_p) = 0.5 * P(O | G_m, G_p)
+  # P(B- | G_m, G_p) = 0.5 * P(B | G_m, G_p)
+  # Mère = AA--
+  L_AA <- c(
+    "OO-+" = (0.5 * 1)^n_Ap   * (0.5 * 0)^n_Om   * (0.5 * 0)^n_Bm,
+    "AO-+" = (0.5 * 1)^n_Ap   * (0.5 * 0)^n_Om   * (0.5 * 0)^n_Bm,
+    "BO-+" = (0.5 * 0.5)^n_Ap * (0.5 * 0)^n_Om   * (0.5 * 0)^n_Bm
+  )
+  # Mère = AO--
+  L_AO <- c(
+    "OO-+" = (0.5 * 0.5)^n_Ap  * (0.5 * 0.5)^n_Om  * (0.5 * 0)^n_Bm,
+    "AO-+" = (0.5 * 0.5)^n_Ap  * (0.5 * 0.25)^n_Om * (0.5 * 0)^n_Bm,
+    "BO-+" = (0.5 * 0.25)^n_Ap * (0.5 * 0.25)^n_Om * (0.5 * 0.25)^n_Bm
+  )
+  lik <- p_AA_given_Am * L_AA + p_AO_given_Am * L_AO
+  post <- prior_p * lik
+  post / sum(post)
+}
+
+# Question 2 : P2=A+, P3=O- (1 A+, 1 O-, 0 B-)
+round(prob_enfants(n_Ap = 1, n_Om = 1, n_Bm = 0), 4)
+
+# Question 3 : + P4=A+, P5=O- (2 A+, 2 O-, 0 B-)
+round(prob_enfants(n_Ap = 2, n_Om = 2, n_Bm = 0), 4)
+
+# Question 4 : + P6=B- (2 A+, 2 O-, 1 B-)
+round(prob_enfants(n_Ap = 2, n_Om = 2, n_Bm = 1), 4)
+```
+
+**Conclusion (Question 4) :** Dès l'apparition du cinquième enfant de phénotype $P_6 = B-$, ni la mère ($A-$), ni un père $OO-+$ ou $AO-+$ ne peuvent transmettre l'allèle $B$. Le génotype du père devient donc **certain** : $P(G_p = BO-+ \mid \text{obs}) = 1$.
